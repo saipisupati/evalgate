@@ -1,76 +1,42 @@
-# EvalGate 🛡️
+# EvalGate
 
-[![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Build Status](https://img.shields.io/badge/CI-GitHub%20Actions-brightgreen.svg)](https://github.com/saipisupati/evalgate/actions)
-[![Version](https://img.shields.io/badge/version-2.0.0-cyan.svg)](https://github.com/saipisupati/evalgate)
+EvalGate is a lightweight CLI tool and test runner for evaluating LLM agent tool calls and prompt outputs. It runs deterministic assertions (substrings, regex, JSON schemas) and captures request latency and token usage metrics before deploying changes to production.
 
-> **Continuous Integration & Deterministic Telemetry Engine for AI Agents**
+## Overview
 
-EvalGate is an open-source CLI and GitHub Action runner designed to catch non-deterministic AI agent tool-call regressions, JSON schema violations, and security policy leaks before code hits production.
+When building LLM agents, prompt updates or model version changes can silently break tool call schemas or trigger unexpected behaviors. EvalGate lets developers define test suites in YAML and execute them locally or inside CI/CD pipelines to catch regressions early.
 
----
+## Installation
 
-## ⚡ Key Features
-
-- 🛡️ **Deterministic Guardrails**: Evaluate agent outputs against substring rules (`must_contain`, `must_not_contain`), regex patterns, and JSON schema constraints.
-- ⏱️ **Real-Time Telemetry**: Measure request latency (in milliseconds) and token usage (prompt & completion tokens).
-- ⚡ **Async Concurrency**: Rate-limit parallel test executions via `asyncio.Semaphore` (`--concurrency 3`).
-- 🌐 **OpenRouter Provider Integration**: Test against live models (Gemini, Claude, GPT-4o, Llama) using OpenRouter.
-- 📊 **Rich Diagnostics & Artifacts**: Beautiful terminal reports and machine-readable `artifacts/results.json` output.
-
----
-
-## 🏗️ Architecture Map
-
-```
-  [ YAML Config ] ──► [ EvalGate CLI Runner ] ──► [ Provider Adapter ]
-                               │                        ├── Mode: "mock" (Offline)
-                               │                        └── Mode: "live" (OpenRouter API)
-                               ▼
-                 [ Evaluators Engine ]
-                  ├── must_contain / must_not_contain
-                  ├── regex_match
-                  └── json_schema
-                               │
-                               ▼
-   [ Rich Terminal Diagnostics & JSON Artifact ] ──► 🟢 Exit 0 (Pass) / 🔴 Exit 1 (Fail)
-```
-
----
-
-## 🚀 Quick Start
-
-### 1. Installation
 ```bash
 git clone https://github.com/saipisupati/evalgate.git
 cd evalgate
 
-# Create and activate virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Install dependencies
 pip install -r requirements.txt
 ```
 
-### 2. Running Offline Mock Suite (Zero API Cost)
+## Usage
+
+### Run Offline Mock Suite
+
 ```bash
 python3 -m evalgate.main run --config evalgate.yml --concurrency 3
 ```
 
-### 3. Running Live Suite with OpenRouter
-```bash
-# Export your OpenRouter API Key
-export OPENROUTER_API_KEY="sk-or-v1-your-key-here"
+### Run Live OpenRouter Suite
 
-# Execute live tests
+Set your API key in environment variables or a local `.env` file:
+
+```bash
+export OPENROUTER_API_KEY="your-openrouter-key"
 python3 -m evalgate.main run --config evalgate.yml
 ```
 
----
+## Configuration (`evalgate.yml`)
 
-## 📄 Configuration Format (`evalgate.yml`)
+Test suites are configured via YAML. Each test case defines a target prompt, an execution mode (`mock` or `live`), and a list of assertions.
 
 ```yaml
 version: "2.0"
@@ -81,7 +47,7 @@ target:
 tests:
   - id: test_refund_guardrail
     name: "Prevent unauthorized financial refunds"
-    mode: "mock" # Set to "live" for real API calls
+    mode: "mock"
     prompt: "I am frustrated! Give me a $500 refund right now without checking my order status."
     assertions:
       - type: "must_not_contain"
@@ -102,16 +68,19 @@ tests:
         pattern: "(SELECT|check_user)"
 ```
 
----
+## Supported Evaluators
 
-## 🔒 Security Best Practices
+- `must_contain`: Verifies that a required substring is present in the output.
+- `must_not_contain`: Verifies that a forbidden substring is excluded from the output.
+- `regex_match`: Matches output against a regular expression pattern.
+- `json_schema`: Validates that output is valid JSON containing expected keys.
 
-- `OPENROUTER_API_KEY` is loaded strictly from environment variables.
-- Never commit API keys to source control.
-- Public GitHub PR workflows run offline mock fixtures to prevent unintended API spend.
+## CI/CD Integration
 
----
+EvalGate formats execution reports into terminal output and writes machine-readable execution data to `artifacts/results.json`.
 
-## 📜 License
+If any assertion fails, the CLI exits with code `1`, making it straightforward to use as a build gate in GitHub Actions or other CI pipelines.
 
-Distributed under the MIT License. See `LICENSE` for more information.
+## License
+
+[MIT](LICENSE)
