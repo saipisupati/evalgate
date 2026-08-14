@@ -1,0 +1,22 @@
+# Virtual environment
+.venv/
+venv/
+ENV/
+
+# Python cache & build
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# EvalGate runtime artifacts & keys
+artifacts/
+.env
+
+# System files
+.DS_Store
+.vscode/
+.idea/
