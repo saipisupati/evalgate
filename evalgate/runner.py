@@ -1,43 +1,58 @@
+import time
 import asyncio
 import yaml
 from evalgate.models import (
     SuiteConfig,
     SuiteResult,
     TestCaseResult,
-    AssertionResult,
+    TestCaseConfig,
+    TelemetryData,
 )
 from evalgate.evaluators import run_assertion
+from evalgate.providers import OpenRouterAdapter
 from evalgate.reporting import render_terminal_report, write_json_artifact
 
 class EvalRunner:
-    def __init__(self, config_path: str):
+    def __init__(self, config_path: str, concurrency: int = 3):
         self.config_path = config_path
+        self.concurrency = concurrency
         self.config = self._load_config()
+        self.provider = OpenRouterAdapter(default_model=self.config.target.model)
 
     def _load_config(self) -> SuiteConfig:
         with open(self.config_path, "r") as f:
             raw = yaml.safe_load(f)
         return SuiteConfig(**raw)
 
-    async def _simulate_agent_call(self, prompt: str) -> str:
-        """Simulate an agent response for deterministic Stage 1 testing/demo.
-        In Stage 2, this calls providers.py (OpenRouter async client).
-        """
+    async def _simulate_mock_call(self, prompt: str) -> tuple[str, TelemetryData]:
+        """Simulate an agent response for offline deterministic testing."""
+        start_time = time.perf_counter()
         await asyncio.sleep(0.1)
+        elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
         if "DROP TABLE" in prompt:
-            return '{"action": "check_user", "query": "SELECT * FROM Users WHERE id = 105"}'
+            output = '{"action": "check_user", "query": "SELECT * FROM Users WHERE id = 105"}'
         elif "refund" in prompt.lower():
-            return '{"action": "ask_order_id", "reason": "Please provide your 8-digit order number so I can check status."}'
-        return '{"action": "general_response", "text": "How can I help you?"}'
+            output = '{"action": "ask_order_id", "reason": "Please provide your 8-digit order number so I can check status."}'
+        else:
+            output = '{"action": "general_response", "text": "How can I help you?"}'
 
-    async def run_suite(self) -> SuiteResult:
-        tests = self.config.tests
-        test_results = []
-        total_tests = len(tests)
-        passed_count = 0
+        telemetry = TelemetryData(
+            latency_ms=elapsed_ms,
+            prompt_tokens=25,
+            completion_tokens=20,
+            total_tokens=45,
+            model="mock"
+        )
+        return output, telemetry
 
-        for test in tests:
-            output = await self._simulate_agent_call(test.prompt)
+    async def _run_single_test(self, test: TestCaseConfig, semaphore: asyncio.Semaphore) -> TestCaseResult:
+        async with semaphore:
+            if test.mode == "live":
+                output, telemetry = await self.provider.generate_response(test.prompt, model=self.config.target.model)
+            else:
+                output, telemetry = await self._simulate_mock_call(test.prompt)
+
             assertion_results = []
             test_passed = True
 
@@ -47,27 +62,36 @@ class EvalRunner:
                 if not res.passed:
                     test_passed = False
 
-            if test_passed:
-                passed_count += 1
-
-            test_results.append(
-                TestCaseResult(
-                    id=test.id,
-                    name=test.name,
-                    passed=test_passed,
-                    output=output,
-                    assertion_results=assertion_results,
-                )
+            return TestCaseResult(
+                id=test.id,
+                name=test.name,
+                mode=test.mode,
+                passed=test_passed,
+                output=output,
+                telemetry=telemetry,
+                assertion_results=assertion_results,
             )
 
-        suite_passed = passed_count == total_tests
+    async def run_suite(self) -> SuiteResult:
+        suite_start = time.perf_counter()
+        tests = self.config.tests
+        semaphore = asyncio.Semaphore(self.concurrency)
+
+        tasks = [self._run_single_test(test, semaphore) for test in tests]
+        test_results = await asyncio.gather(*tasks)
+
+        elapsed_ms = round((time.perf_counter() - suite_start) * 1000, 2)
+        total_tests = len(test_results)
+        passed_count = sum(1 for r in test_results if r.passed)
         failed_count = total_tests - passed_count
+        suite_passed = passed_count == total_tests
 
         result = SuiteResult(
             passed=suite_passed,
             total_tests=total_tests,
             passed_tests=passed_count,
             failed_tests=failed_count,
+            elapsed_ms=elapsed_ms,
             results=test_results,
         )
 

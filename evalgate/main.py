@@ -9,9 +9,10 @@ app = typer.Typer(help="EvalGate: Continuous Integration & Regression Testing fo
 def main(
     ctx: typer.Context,
     config: str = typer.Option("evalgate.yml", "--config", "-c", help="Path to evalgate.yml test suite config"),
+    concurrency: int = typer.Option(3, "--concurrency", "-k", help="Max concurrent test executions"),
 ):
     if ctx.invoked_subcommand is None:
-        runner = EvalRunner(config_path=config)
+        runner = EvalRunner(config_path=config, concurrency=concurrency)
         result = asyncio.run(runner.run_suite())
         if not result.passed:
             sys.exit(1)
@@ -19,9 +20,10 @@ def main(
 @app.command("run")
 def run_command(
     config: str = typer.Option("evalgate.yml", "--config", "-c", help="Path to evalgate.yml test suite config"),
+    concurrency: int = typer.Option(3, "--concurrency", "-k", help="Max concurrent test executions"),
 ):
     """Run the EvalGate test suite against your agent endpoints."""
-    runner = EvalRunner(config_path=config)
+    runner = EvalRunner(config_path=config, concurrency=concurrency)
     result = asyncio.run(runner.run_suite())
     if not result.passed:
         sys.exit(1)
