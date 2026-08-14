@@ -11,6 +11,7 @@ from evalgate.models import (
 from evalgate.evaluators import run_assertion
 from evalgate.providers import OpenRouterAdapter
 from evalgate.reporting import render_terminal_report, write_json_artifact
+from evalgate.db import DBLogger
 
 class EvalRunner:
     def __init__(self, config_path: str, concurrency: int = 3):
@@ -18,6 +19,8 @@ class EvalRunner:
         self.concurrency = concurrency
         self.config = self._load_config()
         self.provider = OpenRouterAdapter(default_model=self.config.target.model)
+        self.db_logger = DBLogger()
+
 
     def _load_config(self) -> SuiteConfig:
         with open(self.config_path, "r") as f:
@@ -97,5 +100,7 @@ class EvalRunner:
 
         render_terminal_report(result)
         write_json_artifact(result)
+        self.db_logger.log_suite_run(result)
 
         return result
+
