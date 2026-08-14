@@ -5,6 +5,8 @@ import asyncio
 import typer
 from evalgate.runner import EvalRunner
 from evalgate.diff import RegressionDiff
+from evalgate.generator import SyntheticGenerator
+from evalgate.dashboard import launch_dashboard_server
 
 app = typer.Typer(help="EvalGate: Continuous Integration & Regression Testing for AI Agents", invoke_without_command=True)
 
@@ -54,6 +56,25 @@ def save_baseline_command(
     os.makedirs(os.path.dirname(baseline), exist_ok=True)
     shutil.copy(current, baseline)
     typer.echo(f"✅ Saved current results from '{current}' as baseline to '{baseline}'")
+
+@app.command("generate")
+def generate_command(
+    description: str = typer.Option(..., "--desc", "-d", help="Description of AI Agent to generate test cases for"),
+    count: int = typer.Option(2, "--count", "-n", help="Number of synthetic test cases to generate"),
+    config: str = typer.Option("evalgate.yml", "--config", "-c", help="Path to target evalgate.yml file"),
+):
+    """Generate synthetic adversarial test cases and append them to evalgate.yml."""
+    gen = SyntheticGenerator()
+    new_tests = asyncio.run(gen.generate_cases(agent_description=description, count=count))
+    gen.append_to_yaml(new_tests, yaml_path=config)
+    typer.echo(f"✨ Successfully generated and appended {len(new_tests)} synthetic test case(s) to '{config}'!")
+
+@app.command("dashboard")
+def dashboard_command(
+    port: int = typer.Option(8000, "--port", "-p", help="Port to run web dashboard server on"),
+):
+    """Launch the interactive web dashboard to view SQLite test run history."""
+    launch_dashboard_server(port=port)
 
 if __name__ == "__main__":
     app()

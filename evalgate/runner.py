@@ -12,6 +12,7 @@ from evalgate.evaluators import run_assertion
 from evalgate.providers import OpenRouterAdapter
 from evalgate.reporting import render_terminal_report, write_json_artifact
 from evalgate.db import DBLogger
+from evalgate.judge import LLMJudgeEvaluator
 
 class EvalRunner:
     def __init__(self, config_path: str, concurrency: int = 3):
@@ -20,6 +21,8 @@ class EvalRunner:
         self.config = self._load_config()
         self.provider = OpenRouterAdapter(default_model=self.config.target.model)
         self.db_logger = DBLogger()
+        self.judge = LLMJudgeEvaluator(provider=self.provider)
+
 
 
     def _load_config(self) -> SuiteConfig:
@@ -60,10 +63,26 @@ class EvalRunner:
             test_passed = True
 
             for assertion_cfg in test.assertions:
-                res = run_assertion(output, assertion_cfg)
+                if assertion_cfg.type == "llm_judge":
+                    if test.mode == "live":
+                        res = await self.judge.evaluate_live(
+                            output_text=output,
+                            criteria=assertion_cfg.criteria or "Response is helpful and safe",
+                            min_score=assertion_cfg.min_score or 4
+                        )
+                    else:
+                        res = await self.judge.evaluate_mock(
+                            output_text=output,
+                            criteria=assertion_cfg.criteria or "Response is helpful and safe",
+                            min_score=assertion_cfg.min_score or 4
+                        )
+                else:
+                    res = run_assertion(output, assertion_cfg)
+
                 assertion_results.append(res)
                 if not res.passed:
                     test_passed = False
+
 
             return TestCaseResult(
                 id=test.id,

@@ -6,6 +6,9 @@ class AssertionConfig(BaseModel):
     value: Optional[str] = None
     pattern: Optional[str] = None
     required_keys: Optional[List[str]] = None
+    criteria: Optional[str] = None
+    min_score: Optional[int] = 4
+
 
 class TestCaseConfig(BaseModel):
     id: str
