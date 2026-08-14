@@ -2,16 +2,20 @@ import os
 import time
 import httpx
 from typing import Dict, Any, Tuple
+from dotenv import load_dotenv
 from evalgate.models import TelemetryData
+
+load_dotenv()
 
 class OpenRouterAdapter:
     """Provider adapter for OpenRouter API using httpx.AsyncClient.
-    Reads OPENROUTER_API_KEY from environment variables.
+    Reads OPENROUTER_API_KEY from environment variables or .env file.
     """
     def __init__(self, default_model: str = "google/gemini-2.5-flash"):
         self.api_key = os.getenv("OPENROUTER_API_KEY")
         self.default_model = default_model
         self.base_url = "https://openrouter.ai/api/v1/chat/completions"
+
 
     async def generate_response(self, prompt: str, model: str = None) -> Tuple[str, TelemetryData]:
         if not self.api_key:
