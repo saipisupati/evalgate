@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evalgate-ci"
+version = "2.0.0"
+authors = [
+  { name="Sairevanth (Sai) Pisupati", email="sai.pisupati.030@gmail.com" },
+]
+description = "Deterministic evaluation and regression testing engine for AI agents in CI/CD pipelines"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "typer>=0.9.0",
+    "pydantic>=2.0.0",
+    "pyyaml>=6.0",
+    "rich>=13.0.0",
+    "httpx>=0.24.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/saipisupati/evalgate"
+"Bug Tracker" = "https://github.com/saipisupati/evalgate/issues"
+
+[project.scripts]
+evalgate = "evalgate.main:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["evalgate*"]
