@@ -61,13 +61,15 @@ def save_baseline_command(
 def generate_command(
     description: str = typer.Option(..., "--desc", "-d", help="Description of AI Agent to generate test cases for"),
     count: int = typer.Option(2, "--count", "-n", help="Number of synthetic test cases to generate"),
+    live: bool = typer.Option(False, "--live", "-l", help="Use live OpenRouter LLM to generate test cases"),
     config: str = typer.Option("evalgate.yml", "--config", "-c", help="Path to target evalgate.yml file"),
 ):
     """Generate synthetic adversarial test cases and append them to evalgate.yml."""
     gen = SyntheticGenerator()
-    new_tests = asyncio.run(gen.generate_cases(agent_description=description, count=count))
+    new_tests = asyncio.run(gen.generate_cases(agent_description=description, count=count, live=live))
     gen.append_to_yaml(new_tests, yaml_path=config)
     typer.echo(f"✨ Successfully generated and appended {len(new_tests)} synthetic test case(s) to '{config}'!")
+
 
 @app.command("dashboard")
 def dashboard_command(
