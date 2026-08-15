@@ -7,8 +7,10 @@ from evalgate.runner import EvalRunner
 from evalgate.diff import RegressionDiff
 from evalgate.generator import SyntheticGenerator
 from evalgate.dashboard import launch_dashboard_server
+from evalgate.benchmark import ModelBenchmarkEngine
 
 app = typer.Typer(help="EvalGate: Continuous Integration & Regression Testing for AI Agents", invoke_without_command=True)
+
 
 @app.callback(invoke_without_command=True)
 def main(
@@ -78,5 +80,20 @@ def dashboard_command(
     """Launch the interactive web dashboard to view SQLite test run history."""
     launch_dashboard_server(port=port)
 
+@app.command("benchmark")
+def benchmark_command(
+    models: str = typer.Option(
+        "google/gemini-2.5-flash,anthropic/claude-3.5-haiku,openai/gpt-4o-mini",
+        "--models", "-m",
+        help="Comma-separated list of OpenRouter model endpoints to benchmark"
+    ),
+    config: str = typer.Option("evalgate.yml", "--config", "-c", help="Path to test suite config"),
+):
+    """Run side-by-side multi-model benchmark leaderboard across model endpoints."""
+    model_list = [m.strip() for m in models.split(",") if m.strip()]
+    engine = ModelBenchmarkEngine(config_path=config)
+    asyncio.run(engine.run_benchmark(models=model_list))
+
 if __name__ == "__main__":
     app()
+

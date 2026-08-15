@@ -1,6 +1,7 @@
 README.md
 pyproject.toml
 evalgate/__init__.py
+evalgate/benchmark.py
 evalgate/dashboard.py
 evalgate/db.py
 evalgate/diff.py
@@ -18,3 +19,8 @@ evalgate_ci.egg-info/dependency_links.txt
 evalgate_ci.egg-info/entry_points.txt
 evalgate_ci.egg-info/requires.txt
 evalgate_ci.egg-info/top_level.txt
+tests/test_db.py
+tests/test_diff.py
+tests/test_evaluators.py
+tests/test_generator.py
+tests/test_judge.py

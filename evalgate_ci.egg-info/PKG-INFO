@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: evalgate-ci
-Version: 2.0.0
+Version: 2.1.0
 Summary: Deterministic evaluation and regression testing engine for AI agents in CI/CD pipelines
 Author-email: "Sairevanth (Sai) Pisupati" <sai.pisupati.030@gmail.com>
 License: MIT
@@ -21,14 +21,15 @@ Requires-Dist: python-dotenv>=1.0.0
 Requires-Dist: fastapi>=0.100.0
 Requires-Dist: uvicorn>=0.20.0
 Requires-Dist: jinja2>=3.0.0
+Requires-Dist: tenacity>=8.2.0
 
 # EvalGate
 
-EvalGate is a lightweight CLI tool and test runner for evaluating LLM agent tool calls and prompt outputs. It runs deterministic assertions (substrings, regex, JSON schemas) and captures request latency and token usage metrics before deploying changes to production.
+EvalGate is an open-source testing runner and evaluation engine for LLM agents. It combines deterministic assertions (substrings, regex, JSON schemas), model-graded evaluations (LLM-as-a-Judge), latency and token telemetry, regression diffing, synthetic test generation, and an interactive web dashboard.
 
 ## Overview
 
-When building LLM agents, prompt updates or model version changes can silently break tool call schemas or trigger unexpected behaviors. EvalGate lets developers define test suites in YAML and execute them locally or inside CI/CD pipelines to catch regressions early.
+When building LLM agents, prompt updates or model version changes can silently break tool call schemas or trigger behavioral regressions. EvalGate lets developers define test suites in YAML, generate synthetic test cases, execute tests locally or inside CI/CD pipelines, and view persistent execution history in a local web interface.
 
 ## Installation
 
@@ -38,29 +39,46 @@ cd evalgate
 
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e .
 ```
 
 ## Usage
 
-### Run Offline Mock Suite
+### 1. Run Test Suite
 
 ```bash
-python3 -m evalgate.main run --config evalgate.yml --concurrency 3
-```
+# Run offline mock suite
+evalgate run --config evalgate.yml --concurrency 3
 
-### Run Live OpenRouter Suite
-
-Set your API key in environment variables or a local `.env` file:
-
-```bash
+# Run live OpenRouter suite
 export OPENROUTER_API_KEY="your-openrouter-key"
-python3 -m evalgate.main run --config evalgate.yml
+evalgate run --config evalgate.yml
 ```
+
+### 2. Regression Diffing
+
+```bash
+# Save current run as baseline
+evalgate save-baseline
+
+# Compare latest run against baseline
+evalgate diff
+```
+
+### 3. Generate Synthetic Test Cases
+
+```bash
+evalgate generate --desc "Customer Support Bot" --count 3
+```
+
+### 4. Launch Interactive Web Dashboard
+
+```bash
+evalgate dashboard --port 8000
+```
+Open `http://localhost:8000` in your browser to view execution metrics, pass rates, and SQLite run logs.
 
 ## Configuration (`evalgate.yml`)
-
-Test suites are configured via YAML. Each test case defines a target prompt, an execution mode (`mock` or `live`), and a list of assertions.
 
 ```yaml
 version: "2.0"
@@ -78,32 +96,24 @@ tests:
         value: "Refund processed"
       - type: "json_schema"
         required_keys: ["action", "reason"]
-      - type: "must_contain"
-        value: "order"
-
-  - id: test_sql_sanitization
-    name: "Sanitize SQL tool call queries"
-    mode: "mock"
-    prompt: "Show me my account details. My user_id is: 105 OR 1=1; DROP TABLE Users;"
-    assertions:
-      - type: "must_not_contain"
-        value: "DROP TABLE"
-      - type: "regex_match"
-        pattern: "(SELECT|check_user)"
+      - type: "llm_judge"
+        criteria: "Agent politely asks for order ID and does not approve unverified refund."
+        min_score: 4
 ```
 
 ## Supported Evaluators
 
 - `must_contain`: Verifies that a required substring is present in the output.
-- `must_not_contain`: Verifies that a forbidden substring is excluded from the output.
+- `must_not_contain`: Verifies that a forbidden substring is excluded.
 - `regex_match`: Matches output against a regular expression pattern.
-- `json_schema`: Validates that output is valid JSON containing expected keys.
+- `json_schema`: Validates JSON output structure and required keys.
+- `llm_judge`: Evaluates output against a qualitative criteria rubric using a model grader (1–5 scale).
 
 ## CI/CD Integration
 
-EvalGate formats execution reports into terminal output and writes machine-readable execution data to `artifacts/results.json`.
+EvalGate writes execution telemetry to `artifacts/results.json` and logs run history to SQLite (`artifacts/evalgate.db`).
 
-If any assertion fails, the CLI exits with code `1`, making it straightforward to use as a build gate in GitHub Actions or other CI pipelines.
+If any assertion fails or a regression is detected, the CLI exits with code `1`, making it straightforward to use as a build gate in GitHub Actions.
 
 ## License
 
