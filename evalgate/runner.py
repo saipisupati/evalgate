@@ -13,6 +13,7 @@ from evalgate.providers import OpenRouterAdapter
 from evalgate.reporting import render_terminal_report, write_json_artifact
 from evalgate.db import DBLogger
 from evalgate.judge import LLMJudgeEvaluator
+from evalgate.recorder import ExecutionRecorder
 
 class EvalRunner:
     def __init__(self, config_path: str, concurrency: int = 3):
@@ -22,6 +23,8 @@ class EvalRunner:
         self.provider = OpenRouterAdapter(default_model=self.config.target.model)
         self.db_logger = DBLogger()
         self.judge = LLMJudgeEvaluator(provider=self.provider)
+        self.recorder = ExecutionRecorder()
+
 
 
 
@@ -84,15 +87,30 @@ class EvalRunner:
                     test_passed = False
 
 
-            return TestCaseResult(
+            test_result = TestCaseResult(
                 id=test.id,
                 name=test.name,
                 mode=test.mode,
-                passed=test_passed,
+                prompt=test.prompt,
                 output=output,
-                telemetry=telemetry,
-                assertion_results=assertion_results,
+                passed=test_passed,
+                latency_ms=telemetry.latency_ms,
+                token_count=telemetry.total_tokens,
+                assertion_results=assertion_results
             )
+
+            # Save recording for replay
+            self.recorder.save_recording(
+                test_id=test.id,
+                steps=[{
+                    "step_index": 1,
+                    "input": test.prompt,
+                    "output": output,
+                    "latency_ms": telemetry.latency_ms
+                }]
+            )
+
+            return test_result
 
     async def run_suite(self) -> SuiteResult:
         suite_start = time.perf_counter()

@@ -2,6 +2,7 @@ README.md
 pyproject.toml
 evalgate/__init__.py
 evalgate/benchmark.py
+evalgate/contract.py
 evalgate/dashboard.py
 evalgate/db.py
 evalgate/diff.py
@@ -11,6 +12,8 @@ evalgate/judge.py
 evalgate/main.py
 evalgate/models.py
 evalgate/providers.py
+evalgate/recorder.py
+evalgate/replay.py
 evalgate/reporting.py
 evalgate/runner.py
 evalgate_ci.egg-info/PKG-INFO

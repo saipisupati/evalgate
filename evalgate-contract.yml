@@ -1,0 +1,22 @@
+version: '1.0'
+tools:
+  issue_refund:
+    required_fields:
+    - action
+    - amount
+    - user_id
+    parameters:
+      amount:
+        type: number
+        min: 0
+        max: 500
+      user_id:
+        type: string
+        regex: ^USR-\d+$
+  lookup_user:
+    required_fields:
+    - user_id
+    parameters:
+      user_id:
+        type: string
+        regex: ^\d+$

@@ -25,11 +25,11 @@ Requires-Dist: tenacity>=8.2.0
 
 # EvalGate
 
-EvalGate is an open-source testing runner and evaluation engine for LLM agents. It combines deterministic assertions (substrings, regex, JSON schemas), model-graded evaluations (LLM-as-a-Judge), latency and token telemetry, regression diffing, synthetic test generation, and an interactive web dashboard.
+EvalGate is an open-source testing runner and evaluation engine for LLM agents. It combines deterministic assertions (substrings, regex, JSON schemas), model-graded evaluations (LLM-as-a-Judge), latency and token telemetry, regression diffing, synthetic test generation, multi-model benchmarking, and an interactive web dashboard.
 
 ## Overview
 
-When building LLM agents, prompt updates or model version changes can silently break tool call schemas or trigger behavioral regressions. EvalGate lets developers define test suites in YAML, generate synthetic test cases, execute tests locally or inside CI/CD pipelines, and view persistent execution history in a local web interface.
+When building LLM agents, prompt updates or model version changes can silently break tool call schemas or trigger behavioral regressions. EvalGate lets developers define test suites in YAML, benchmark multiple models side-by-side, generate synthetic test cases, execute tests locally or inside CI/CD pipelines, and view persistent execution history in a local web interface.
 
 ## Installation
 
@@ -55,7 +55,14 @@ export OPENROUTER_API_KEY="your-openrouter-key"
 evalgate run --config evalgate.yml
 ```
 
-### 2. Regression Diffing
+### 2. Multi-Model Benchmark Leaderboard
+
+```bash
+evalgate benchmark --models "google/gemini-2.5-flash,anthropic/claude-3.5-haiku,openai/gpt-4o-mini"
+```
+Executes test suite across multiple model endpoints concurrently and outputs a side-by-side performance leaderboard.
+
+### 3. Regression Diffing
 
 ```bash
 # Save current run as baseline
@@ -65,18 +72,18 @@ evalgate save-baseline
 evalgate diff
 ```
 
-### 3. Generate Synthetic Test Cases
+### 4. Generate Synthetic Test Cases
 
 ```bash
-evalgate generate --desc "Customer Support Bot" --count 3
+evalgate generate --desc "Customer Support Bot" --count 3 --live
 ```
 
-### 4. Launch Interactive Web Dashboard
+### 5. Launch Interactive Web Dashboard
 
 ```bash
 evalgate dashboard --port 8000
 ```
-Open `http://localhost:8000` in your browser to view execution metrics, pass rates, and SQLite run logs.
+Open `http://localhost:8000` in your browser to view interactive Chart.js latency trend graphs, pass rates, and SQLite run logs.
 
 ## Configuration (`evalgate.yml`)
 
@@ -111,9 +118,7 @@ tests:
 
 ## CI/CD Integration
 
-EvalGate writes execution telemetry to `artifacts/results.json` and logs run history to SQLite (`artifacts/evalgate.db`).
-
-If any assertion fails or a regression is detected, the CLI exits with code `1`, making it straightforward to use as a build gate in GitHub Actions.
+EvalGate writes execution telemetry to `artifacts/results.json` and logs run history to SQLite (`artifacts/evalgate.db`). The GitHub Action workflow automatically posts test result markdown tables to Pull Requests.
 
 ## License
 

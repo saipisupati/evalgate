@@ -2,14 +2,20 @@ import sys
 import os
 import shutil
 import asyncio
+from typing import Optional
 import typer
+
 from evalgate.runner import EvalRunner
 from evalgate.diff import RegressionDiff
 from evalgate.generator import SyntheticGenerator
 from evalgate.dashboard import launch_dashboard_server
 from evalgate.benchmark import ModelBenchmarkEngine
+from evalgate.replay import ReplayEngine
+from evalgate.contract import ToolContractEnforcer
 
 app = typer.Typer(help="EvalGate: Continuous Integration & Regression Testing for AI Agents", invoke_without_command=True)
+
+
 
 
 @app.callback(invoke_without_command=True)
@@ -94,6 +100,32 @@ def benchmark_command(
     engine = ModelBenchmarkEngine(config_path=config)
     asyncio.run(engine.run_benchmark(models=model_list))
 
+@app.command("replay")
+def replay_command(
+    test_id: str = typer.Option(..., "--test-id", "-t", help="Test ID to replay from recording"),
+    from_step: int = typer.Option(1, "--from-step", "-s", help="Step index to begin re-executing from"),
+    mutate_prompt: Optional[str] = typer.Option(None, "--mutate-prompt", "-p", help="Mutated prompt override for step execution"),
+):
+    """Time-travel replay a recorded test execution with optional prompt mutation."""
+    engine = ReplayEngine()
+    asyncio.run(engine.replay_test(test_id=test_id, from_step=from_step, mutate_prompt=mutate_prompt))
+
+@app.command("contract")
+def contract_command(
+    tool: str = typer.Option("issue_refund", "--tool", "-t", help="Tool name to audit contract against"),
+    payload: str = typer.Option('{"action": "issue_refund", "amount": 250, "user_id": "USR-9921"}', "--payload", "-p", help="JSON string payload to audit"),
+    contract: str = typer.Option("evalgate-contract.yml", "--contract", "-c", help="Path to contract specification file"),
+):
+    """Audit an LLM tool call payload against a strict parameter boundary contract."""
+    import json
+    parsed_payload = json.loads(payload)
+    enforcer = ToolContractEnforcer(contract_path=contract)
+    valid = enforcer.run_contract_check(payload=parsed_payload, tool_name=tool)
+    if not valid:
+        sys.exit(1)
+
 if __name__ == "__main__":
     app()
+
+
 
