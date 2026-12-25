@@ -33,7 +33,8 @@ class OpenRouterAdapter:
             # Fallback mock for testing without API key
             await asyncio.sleep(0.1)
             mock_output = f'{{"action": "lookup_user", "status": "verified", "query": "{prompt[:30]}"}}'
-            telemetry = {"latency_ms": 101.5, "token_count": 45, "model": target_model}
+            telemetry = {"latency_ms": 101.5, "token_count": 45, "model": target_model,
+                         "error": "OPENROUTER_API_KEY is not set"}
             return mock_output, telemetry
 
         headers = {
@@ -66,5 +67,5 @@ class OpenRouterAdapter:
             except Exception as e:
                 await asyncio.sleep(0.1)
                 mock_output = f'{{"action": "fallback", "error": "{str(e)}"}}'
-                telemetry = {"latency_ms": 100.0, "token_count": 0, "model": target_model}
+                telemetry = {"latency_ms": 100.0, "token_count": 0, "model": target_model, "error": str(e)}
                 return mock_output, telemetry
