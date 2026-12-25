@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+  pull-requests: write  # lets the last step comment results on the PR
+
 jobs:
   evalgate-test:
     runs-on: ubuntu-latest
