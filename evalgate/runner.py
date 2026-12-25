@@ -2,6 +2,7 @@ import time
 import asyncio
 import yaml
 from evalgate.models import (
+    AssertionResult,
     SuiteConfig,
     SuiteResult,
     TestCaseResult,
@@ -57,13 +58,31 @@ class EvalRunner:
 
     async def _run_single_test(self, test: TestCaseConfig, semaphore: asyncio.Semaphore) -> TestCaseResult:
         async with semaphore:
+            call_error = None
             if test.mode == "live":
-                output, telemetry = await self.provider.generate_response(test.prompt, model=self.config.target.model)
+                output, raw = await self.provider.generate_response(test.prompt, model=self.config.target.model)
+                telemetry = TelemetryData(
+                    latency_ms=raw["latency_ms"],
+                    total_tokens=raw["token_count"],
+                    model=raw["model"]
+                )
+                call_error = raw.get("error")
             else:
                 output, telemetry = await self._simulate_mock_call(test.prompt)
 
             assertion_results = []
             test_passed = True
+
+            # A live test must never pass on placeholder output from a failed call.
+            if call_error:
+                test_passed = False
+                assertion_results.append(AssertionResult(
+                    assertion_type="live_call",
+                    passed=False,
+                    expected="A response from the model",
+                    actual="No response",
+                    message=f"Live model call failed: {call_error}"
+                ))
 
             for assertion_cfg in test.assertions:
                 if assertion_cfg.type == "llm_judge":
@@ -94,8 +113,7 @@ class EvalRunner:
                 prompt=test.prompt,
                 output=output,
                 passed=test_passed,
-                latency_ms=telemetry.latency_ms,
-                token_count=telemetry.total_tokens,
+                telemetry=telemetry,
                 assertion_results=assertion_results
             )
 

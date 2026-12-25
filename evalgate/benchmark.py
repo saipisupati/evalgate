@@ -22,13 +22,14 @@ class ModelBenchmarkEngine:
         for model in models:
             console.print(f"⚡ Testing Model: [bold yellow]{model}[/bold yellow]...")
             runner = EvalRunner(config_path=self.config_path, concurrency=self.concurrency)
+            runner.config.target.model = model
             runner.provider.default_model = model
             
             start = time.perf_counter()
             result = await runner.run_suite()
             elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
 
-            total_tokens = sum(getattr(r, "tokens", getattr(r, "token_count", 0)) for r in result.results)
+            total_tokens = sum(r.telemetry.total_tokens for r in result.results if r.telemetry)
             pass_rate = round((result.passed_tests / result.total_tests * 100), 1) if result.total_tests > 0 else 0.0
 
             leaderboard_data.append({
